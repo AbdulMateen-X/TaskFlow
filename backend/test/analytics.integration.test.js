@@ -1,0 +1,23 @@
+import {before,after,test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import mongoose from 'mongoose';
+import request from 'supertest';
+import {createApp} from '../src/app.js';
+import {loadConfig} from '../src/config/env.js';
+const uri=process.env.TEST_MONGODB_URI,dbName=`taskflow_test_${randomBytes(8).toString('hex')}`,origin='http://localhost:5173';let app;
+before(async()=>{if(!uri)throw Error('Set TEST_MONGODB_URI');await mongoose.connect(uri,{dbName,serverSelectionTimeoutMS:10000});await Promise.all(Object.values(mongoose.models).map(m=>m.init()));app=createApp(loadConfig({MONGODB_URI:uri,JWT_SECRET:randomBytes(48).toString('hex'),APP_ORIGIN:origin}),{sendReset:async()=>{}});});
+after(async()=>{if(mongoose.connection.readyState===1&&mongoose.connection.name===dbName)await mongoose.connection.dropDatabase();await mongoose.disconnect();});
+const write=(a,m,p,b={})=>a[m](p).set('Origin',origin).send(b);
+async function reg(name){const agent=request.agent(app),email=`${name}@example.com`;const r=await write(agent,'post','/api/auth/register',{name,email,password:'a strong password 123'}).expect(201);return {agent,id:r.body.user.id,email};}
+test('analytics accuracy, archived scope, project scope, membership and manager-only workload',async()=>{const a=await reg('owner'),b=await reg('member'),c=await reg('outsider');const w=(await write(a.agent,'post','/api/workspaces',{name:'Analytics workspace'}).expect(201)).body.workspace,wp=`/api/workspaces/${w.id}`;const inv=(await write(a.agent,'post',`${wp}/invitations`,{email:b.email,role:'member'}).expect(201)).body.invitation;await write(b.agent,'post',`${wp}/invitations/${inv.id}/accept`).expect(200);
+ const p=(await write(a.agent,'post',`${wp}/projects`,{name:'First project',status:'active'}).expect(201)).body.project,other=(await write(a.agent,'post',`${wp}/projects`,{name:'Other project'}).expect(201)).body.project;const path=`${wp}/projects/${p.id}/tasks`;
+ const create=async(path,body)=>(await write(a.agent,'post',path,body).expect(201)).body.task;
+ await create(path,{title:'Late work',dueDate:'2000-01-01',assignee:b.id,priority:'high'});await create(path,{title:'Finished work',status:'done',dueDate:'2000-01-01',assignee:b.id});const archived=await create(path,{title:'Archived work'});await write(a.agent,'delete',`${path}/${archived.id}`,{revision:archived.revision}).expect(204);await create(`${wp}/projects/${other.id}/tasks`,{title:'Other project task'});
+ const projectUrl=`${wp}/projects/${p.id}/analytics`,allUrl=`${wp}/analytics`;
+ let r=(await a.agent.get(projectUrl).expect(200)).body;assert.equal(r.total,2);assert.equal(r.done,1);assert.equal(r.completionRate,50);assert.equal(r.overdue,1);assert.equal(r.priorities.high,1);assert.equal(r.team.find(m=>m.userId===b.id).open,1);assert.equal(r.cache,'disabled');
+ r=(await a.agent.get(allUrl).expect(200)).body;assert.equal(r.total,3);assert.equal(r.projects.active,1);assert.equal(r.projects.planned,1);assert.equal(r.unassigned,1);
+ assert.equal((await b.agent.get(allUrl).expect(200)).body.team,undefined);await c.agent.get(allUrl).expect(404);await request(app).get(allUrl).expect(401);
+ await write(a.agent,'delete',`${wp}/projects/${other.id}`).expect(204);assert.equal((await a.agent.get(allUrl).expect(200)).body.total,2);await a.agent.get(`${wp}/projects/${other.id}/analytics`).expect(404);
+ await write(a.agent,'delete',`${wp}/members/${b.id}`).expect(204);await b.agent.get(allUrl).expect(404);r=(await a.agent.get(allUrl).expect(200)).body;assert.equal(r.unassigned,2);assert.equal(r.team.some(m=>m.userId===b.id),false);assert.equal(r.team.find(m=>m.userId===null).open,1);
+});

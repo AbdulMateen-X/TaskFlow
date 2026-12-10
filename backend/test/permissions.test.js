@@ -1,0 +1,8 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { canManage, canInvite, canChangeRole, canRemove, isId } from '../src/utils/permissions.js';
+test('only owner and admin manage projects and settings',()=>{assert.equal(canManage('owner'),true);assert.equal(canManage('admin'),true);assert.equal(canManage('member'),false);assert.equal(canManage(undefined),false);});
+test('invitation roles cannot escalate or create a second owner',()=>{for(const actor of ['owner','admin','member'])assert.equal(canInvite(actor,'owner'),false);assert.equal(canInvite('owner','admin'),true);assert.equal(canInvite('admin','admin'),false);assert.equal(canInvite('admin','member'),true);assert.equal(canInvite('member','member'),false);});
+test('only owner changes non-owner roles',()=>{assert.equal(canChangeRole('owner','member','admin'),true);assert.equal(canChangeRole('owner','admin','member'),true);assert.equal(canChangeRole('owner','owner','member'),false);assert.equal(canChangeRole('admin','member','admin'),false);assert.equal(canChangeRole('owner','member','owner'),false);});
+test('owner cannot be removed and admins cannot remove admins',()=>{for(const actor of ['owner','admin','member'])assert.equal(canRemove(actor,'owner'),false);assert.equal(canRemove('admin','admin'),false);assert.equal(canRemove('admin','member'),true);assert.equal(canRemove('owner','admin'),true);assert.equal(canRemove('member','member'),false);});
+test('resource IDs accept only 24 hex characters',()=>{assert.equal(isId('abcdef0123456789abcdef01'),true);for(const v of [null,{},'123','z'.repeat(24),['a'.repeat(24)]])assert.equal(isId(v),false);});

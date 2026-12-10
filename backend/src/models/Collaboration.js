@@ -1,0 +1,15 @@
+import mongoose from 'mongoose';
+const {Schema}=mongoose;
+const ref=(name)=>({type:Schema.Types.ObjectId,ref:name,required:true});
+const scope={workspace:ref('Workspace'),project:ref('Project'),task:ref('Task'),actor:ref('User')};
+const options={timestamps:true,versionKey:false};
+const comment=new Schema({...scope,body:{type:String,required:true,maxlength:2000}},options);
+comment.index({task:1,createdAt:-1,_id:-1});
+const activity=new Schema({...scope,kind:{type:String,required:true,maxlength:40}},options);
+activity.index({task:1,createdAt:-1,_id:-1});
+const notification=new Schema({...scope,recipient:ref('User'),kind:{type:String,required:true,maxlength:40},readAt:{type:Date,default:null}},options);
+notification.index({recipient:1,createdAt:-1,_id:-1});
+notification.index({recipient:1,readAt:1});
+const attachment=new Schema({...scope,name:{type:String,required:true,maxlength:120},size:{type:Number,required:true,min:1,max:1048576},data:{type:Buffer,required:true,select:false}},options);
+attachment.index({task:1,createdAt:-1});
+export const Comment=mongoose.model('Comment',comment), Activity=mongoose.model('Activity',activity), Notification=mongoose.model('Notification',notification), Attachment=mongoose.model('Attachment',attachment);

@@ -1,0 +1,34 @@
+{
+  "name": "@taskflow/backend",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file=.env src/server.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "test": "node --test test/security.test.js test/permissions.test.js test/tasks.test.js test/collaboration.test.js test/analytics.test.js test/hardening.test.js",
+    "test:integration": "node --test test/auth.integration.test.js test/workspace.integration.test.js test/tasks.integration.test.js test/collaboration.integration.test.js test/analytics.integration.test.js test/hardening.integration.test.js",
+    "benchmark": "node --env-file-if-exists=.env scripts/benchmark.js",
+    "test:redis": "node --test test/redis.integration.test.js",
+    "test:coverage": "node --experimental-test-coverage --test test/security.test.js test/permissions.test.js test/tasks.test.js test/collaboration.test.js test/analytics.test.js test/hardening.test.js",
+    "test:e2e": "node scripts/e2e.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "9.13.4",
+    "nodemailer": "10.6.6",
+    "cookie-parser": "^1.4.7",
+    "zod": "4.6.7",
+    "socket.io": "^4.8.1",
+    "ioredis": "^5.4.2",
+    "bullmq": "^5.40.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.1.0",
+    "socket.io-client": "^4.8.1"
+  }
+}

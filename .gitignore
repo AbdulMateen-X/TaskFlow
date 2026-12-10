@@ -1,0 +1,42 @@
+# Installed dependencies
+node_modules/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Generated builds and caches
+dist/
+build/
+.vite/
+.cache/
+
+# Testing outputs
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+playwright/.cache/
+playwright/.auth/
+blob-report/
+
+# Logs, backups and archives
+*.log
+*.zip
+package-lock.backup.json
+*.bak
+
+# Local database dumps
+/dump/
+/backups/
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
